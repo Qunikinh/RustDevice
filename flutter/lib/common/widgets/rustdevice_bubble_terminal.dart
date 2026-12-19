@@ -224,7 +224,7 @@ class _RustDeviceBubbleTerminalState extends State<RustDeviceBubbleTerminal> {
         platform: _deviceType(peer),
         online: peer.online,
         isNearby: peer.online && nearIds.contains(peer.id),
-        details: peer.id,
+        details: rustDevicePeerDeviceName(peer),
         screenEnabled: (_sourceMode(peer.id) & RustDeviceMediaMode.screen) != 0,
         audioEnabled: (_sourceMode(peer.id) & RustDeviceMediaMode.audio) != 0,
         agentAvailable: RustDeviceDsh.instance.hasDevice(peer.id),

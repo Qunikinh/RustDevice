@@ -142,6 +142,7 @@ class _PeerCardState extends State<_PeerCard>
 
   makeChild(bool isPortrait, Peer peer) {
     final name = rustDevicePeerName(peer);
+    final deviceName = rustDevicePeerDeviceName(peer);
     final greyStyle = TextStyle(
         fontSize: 11,
         color: Theme.of(context).textTheme.titleLarge?.color?.withOpacity(0.6));
@@ -205,12 +206,12 @@ class _PeerCardState extends State<_PeerCard>
                         children: [
                           Flexible(
                             child: Tooltip(
-                              message: name,
+                              message: deviceName.isEmpty ? name : deviceName,
                               waitDuration: const Duration(seconds: 1),
                               child: Align(
                                 alignment: Alignment.centerLeft,
                                 child: Text(
-                                  formatID(peer.id),
+                                  deviceName,
                                   style: isPortrait ? null : greyStyle,
                                   textAlign: TextAlign.start,
                                   overflow: TextOverflow.ellipsis,
@@ -290,6 +291,7 @@ class _PeerCardState extends State<_PeerCard>
   Widget _buildPeerCard(
       BuildContext context, Peer peer, Rx<BoxDecoration?> deco) {
     final name = rustDevicePeerName(peer);
+    final deviceName = rustDevicePeerDeviceName(peer);
     final child = Card(
       color: Colors.transparent,
       elevation: 0,
@@ -375,9 +377,9 @@ class _PeerCardState extends State<_PeerCard>
                         getOnline(8, peer.online),
                         Expanded(
                             child: Text(
-                          formatID(peer.id),
+                          deviceName,
                           overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.titleSmall,
+                          style: Theme.of(context).textTheme.bodyMedium,
                         )),
                       ]).paddingSymmetric(vertical: 8)),
                       _channelButtons(peer),

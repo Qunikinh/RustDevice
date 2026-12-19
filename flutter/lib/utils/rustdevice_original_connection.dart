@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hbb/common.dart';
+import 'package:flutter_hbb/common/formatter/id_formatter.dart';
 import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/models/model.dart';
 import 'package:flutter_hbb/models/peer_model.dart';
@@ -38,17 +39,23 @@ class RustDevicePeerDrag {
 
 /// Shared peer display-name rule for the bubble view and the classic grid/tile/list views.
 ///
-/// RustDesk's original peer card shows `username@hostname` (or just the hostname when the
-/// `hide-username-on-card` build option is enabled), and a user alias overrides it. Previously the
-/// bubble view used `alias ?? hostname ?? username ?? id` while the other views showed the remote
-/// ID as their title, so the same device had different names in different views. All four views now
-/// use this helper and the ID is only a secondary line.
+/// RustDesk names a connection by its **alias**, falling back to the formatted connection/remote
+/// ID (what the classic card's title shows). The bubble view must use the same rule: show the
+/// connection ID by default, and let Rename (alias) replace that label. The device's own
+/// `username@hostname` is secondary metadata, not the primary name.
 bool? hideUsernameOnCard;
 
 String rustDevicePeerName(Peer peer) {
+  if (peer.alias.isNotEmpty) return peer.alias;
+  final formatted = formatID(peer.id);
+  return formatted.isEmpty ? peer.id : formatted;
+}
+
+/// Device/account name (`username@hostname`, or just hostname when `hide-username-on-card` is on).
+/// Used as secondary information under the connection ID, and for tooltips.
+String rustDevicePeerDeviceName(Peer peer) {
   hideUsernameOnCard ??=
       bind.mainGetBuildinOption(key: kHideUsernameOnCard) == 'Y';
-  if (peer.alias.isNotEmpty) return peer.alias;
   if (hideUsernameOnCard == true) {
     if (peer.hostname.isNotEmpty) return peer.hostname;
     if (peer.username.isNotEmpty) return peer.username;
@@ -59,7 +66,7 @@ String rustDevicePeerName(Peer peer) {
     if (peer.hostname.isNotEmpty) return peer.hostname;
     if (peer.username.isNotEmpty) return peer.username;
   }
-  return peer.id;
+  return '';
 }
 
 /// True when an Android peer is a tablet rather than a phone.

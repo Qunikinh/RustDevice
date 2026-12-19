@@ -161,7 +161,9 @@ class _PreviewAppState extends State<PreviewApp> {
   }
 
   List<BubbleDevice> _initialDevices() {
-    return const [
+    // Bubbles display the connection ID (or an alias) as their name, matching the production
+    // RustDesk views; the friendly device label stays as secondary tooltip detail.
+    final base = const [
       BubbleDevice(
         id: _localId,
         name: '当前设备',
@@ -224,6 +226,11 @@ class _PreviewAppState extends State<PreviewApp> {
         details: '100 100 105',
       ),
     ];
+    return base
+        .map((device) => device.isCurrent
+            ? device
+            : device.copyWith(name: device.details, details: device.name))
+        .toList();
   }
 
   List<BubbleLink> _initialLinks() {
@@ -393,14 +400,15 @@ class _PreviewAppState extends State<PreviewApp> {
       (seed) => seed.id == normalized,
     );
     final id = normalized;
-    final name = seed?.name ?? '远程设备 ${id.substring(id.length - 4)}';
+    final label = seed?.name ?? '远程设备 ${id.substring(id.length - 4)}';
+    final name = _formatId(id);
     final platform = seed?.platform ?? 'Windows';
     final device = BubbleDevice(
       id: id,
       name: name,
       platform: platform,
       online: true,
-      details: _formatId(id),
+      details: label,
       agentAvailable: seed?.agentAvailable ?? false,
     );
     setState(() {
