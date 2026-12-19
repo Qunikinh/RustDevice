@@ -243,6 +243,10 @@ IconData platformIconFor(String platform) {
       return Icons.laptop_mac_rounded;
     case 'android':
       return Icons.phone_android_rounded;
+    case 'androidtablet':
+    case 'android_tablet':
+    case 'tablet':
+      return Icons.tablet_android_rounded;
     case 'ios':
       return Icons.phone_iphone_rounded;
     case 'web':
@@ -264,6 +268,9 @@ String platformLabelFor(String platform) {
     case 'darwin':
       return 'macOS';
     case 'android':
+    case 'androidtablet':
+    case 'android_tablet':
+    case 'tablet':
       return 'Android';
     case 'ios':
       return 'iOS';

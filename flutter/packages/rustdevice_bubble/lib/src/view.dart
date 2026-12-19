@@ -10,6 +10,7 @@ import 'dart:ui' as ui;
 import 'layout.dart';
 import 'link_router.dart';
 import 'models.dart';
+import 'platform_icon.dart';
 import 'physics.dart';
 
 /// Called when a bubble is dropped on another; `source` is the dragged/controlled side and
@@ -30,6 +31,12 @@ typedef BubbleSourceToggleCallback = void Function(
 /// Called for the shutdown/restart actions of the long-press power menu.
 typedef BubbleDeviceActionCallback = Future<void> Function(BubbleDevice device);
 
+/// Called when a main bubble is double-tapped, with the screen position of the second tap.
+typedef BubbleDeviceDoubleTapCallback = void Function(
+  BubbleDevice device,
+  Offset globalPosition,
+);
+
 /// A constellation of device bubbles with independent screen/sound satellites.
 class BubbleDevicesView extends StatefulWidget {
   const BubbleDevicesView({
@@ -40,6 +47,7 @@ class BubbleDevicesView extends StatefulWidget {
     this.onSelect,
     this.onShowAll,
     this.onDeviceTap,
+    this.onDeviceDoubleTap,
     this.onToggleSource,
     this.onAgentTap,
     this.onShutdown,
@@ -56,6 +64,9 @@ class BubbleDevicesView extends StatefulWidget {
 
   /// Main-bubble click: current device opens the remote hub, another device opens its management.
   final ValueChanged<BubbleDevice>? onDeviceTap;
+
+  /// Main-bubble double-click: open the classic RustDesk three-dot peer menu at the tap position.
+  final BubbleDeviceDoubleTapCallback? onDeviceDoubleTap;
 
   /// A satellite click toggles whether the device itself offers that channel as a source.
   final BubbleSourceToggleCallback? onToggleSource;
@@ -456,6 +467,9 @@ class _BubbleDevicesViewState extends State<BubbleDevicesView>
                 hiddenSatelliteMode: hiddenMode,
                 onTap: () => _handleDeviceTap(device),
                 onLongPress: () => _openPowerMenu(device),
+                onDoubleTap: widget.onDeviceDoubleTap == null
+                    ? null
+                    : (global) => widget.onDeviceDoubleTap!(device, global),
                 onMainPanStart: (global) => _startDrag(
                   device,
                   BubbleMediaMode.both,
@@ -1142,6 +1156,7 @@ class _BubbleNode extends StatefulWidget {
     required this.hiddenSatelliteMode,
     required this.onTap,
     required this.onLongPress,
+    this.onDoubleTap,
     required this.onMainPanStart,
     required this.onMainPanUpdate,
     required this.onMainPanEnd,
@@ -1170,6 +1185,7 @@ class _BubbleNode extends StatefulWidget {
   final int? hiddenSatelliteMode;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
+  final void Function(Offset globalPosition)? onDoubleTap;
   final void Function(Offset globalPosition) onMainPanStart;
   final void Function(Offset globalPosition) onMainPanUpdate;
   final VoidCallback onMainPanEnd;
@@ -1186,6 +1202,7 @@ class _BubbleNode extends StatefulWidget {
 class _BubbleNodeState extends State<_BubbleNode> {
   bool _mainHovered = false;
   int? _satelliteHovered;
+  Offset? _doubleTapPosition;
   late final bool _animateIn;
 
   @override
@@ -1361,10 +1378,12 @@ class _BubbleNodeState extends State<_BubbleNode> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(
-              platformIconFor(device.platform),
+            BubblePlatformGlyph(
+              platform: device.platform,
               size: mainRadius * 0.50,
-              color: textColor.withOpacity(0.94),
+              // Match the classic peer cards: the platform glyphs are pure white regardless of
+              // the bubble's label colour/theme.
+              color: Colors.white,
             ),
             SizedBox(height: mainRadius * 0.08),
             Flexible(
@@ -1394,6 +1413,12 @@ class _BubbleNodeState extends State<_BubbleNode> {
           behavior: HitTestBehavior.opaque,
           onTap: widget.onTap,
           onLongPress: widget.onLongPress,
+          onDoubleTapDown: widget.onDoubleTap == null
+              ? null
+              : (details) => _doubleTapPosition = details.globalPosition,
+          onDoubleTap: widget.onDoubleTap == null
+              ? null
+              : () => widget.onDoubleTap!(_doubleTapPosition ?? Offset.zero),
           onPanStart: (details) =>
               widget.onMainPanStart(details.globalPosition),
           onPanUpdate: (details) =>
@@ -1921,10 +1946,10 @@ class _DragGhost extends StatelessWidget {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(
-                      platformIconFor(device.platform),
+                    BubblePlatformGlyph(
+                      platform: device.platform,
                       size: mainRadius * 0.50,
-                      color: textColor.withOpacity(0.94),
+                      color: Colors.white,
                     ),
                     SizedBox(height: mainRadius * 0.08),
                     Flexible(

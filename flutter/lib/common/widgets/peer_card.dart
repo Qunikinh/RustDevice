@@ -32,8 +32,6 @@ enum PeerUiType { grid, tile, list, bubble }
 /// or list views from the view menu.
 final peerCardUiType = PeerUiType.bubble.obs;
 
-bool? hideUsernameOnCard;
-
 class _PeerCard extends StatefulWidget {
   final Peer peer;
   final PeerTabIndex tab;
@@ -143,9 +141,7 @@ class _PeerCardState extends State<_PeerCard>
   }
 
   makeChild(bool isPortrait, Peer peer) {
-    final name = hideUsernameOnCard == true
-        ? peer.hostname
-        : '${peer.username}${peer.username.isNotEmpty && peer.hostname.isNotEmpty ? '@' : ''}${peer.hostname}';
+    final name = rustDevicePeerName(peer);
     final greyStyle = TextStyle(
         fontSize: 11,
         color: Theme.of(context).textTheme.titleLarge?.color?.withOpacity(0.6));
@@ -169,7 +165,10 @@ class _PeerCardState extends State<_PeerCard>
             height: isPortrait ? 50 : null,
             child: Stack(
               children: [
-                getPlatformImage(peer.platform, size: isPortrait ? 38 : 30)
+                getPlatformImage(
+                        rustDevicePlatformIconKey(peer.platform,
+                            hostname: peer.hostname),
+                        size: isPortrait ? 38 : 30)
                     .paddingAll(6),
                 if (_shouldBuildPasswordIcon(peer))
                   Positioned(
@@ -197,7 +196,7 @@ class _PeerCardState extends State<_PeerCard>
                         getOnline(isPortrait ? 4 : 8, peer.online),
                         Expanded(
                             child: Text(
-                          peer.alias.isEmpty ? formatID(peer.id) : peer.alias,
+                          name,
                           overflow: TextOverflow.ellipsis,
                           style: Theme.of(context).textTheme.titleSmall,
                         )),
@@ -211,7 +210,7 @@ class _PeerCardState extends State<_PeerCard>
                               child: Align(
                                 alignment: Alignment.centerLeft,
                                 child: Text(
-                                  name,
+                                  formatID(peer.id),
                                   style: isPortrait ? null : greyStyle,
                                   textAlign: TextAlign.start,
                                   overflow: TextOverflow.ellipsis,
@@ -258,8 +257,6 @@ class _PeerCardState extends State<_PeerCard>
 
   Widget _buildPeerTile(
       BuildContext context, Peer peer, Rx<BoxDecoration?>? deco) {
-    hideUsernameOnCard ??=
-        bind.mainGetBuildinOption(key: kHideUsernameOnCard) == 'Y';
     final colors = _frontN(peer.tags, 25)
         .map((e) => gFFI.abModel.getCurrentAbTagColor(e))
         .toList();
@@ -292,11 +289,7 @@ class _PeerCardState extends State<_PeerCard>
 
   Widget _buildPeerCard(
       BuildContext context, Peer peer, Rx<BoxDecoration?> deco) {
-    hideUsernameOnCard ??=
-        bind.mainGetBuildinOption(key: kHideUsernameOnCard) == 'Y';
-    final name = hideUsernameOnCard == true
-        ? peer.hostname
-        : '${peer.username}${peer.username.isNotEmpty && peer.hostname.isNotEmpty ? '@' : ''}${peer.hostname}';
+    final name = rustDevicePeerName(peer);
     final child = Card(
       color: Colors.transparent,
       elevation: 0,
@@ -324,8 +317,10 @@ class _PeerCardState extends State<_PeerCard>
                             children: [
                               Container(
                                 padding: const EdgeInsets.all(6),
-                                child:
-                                    getPlatformImage(peer.platform, size: 60),
+                                child: getPlatformImage(
+                                    rustDevicePlatformIconKey(peer.platform,
+                                        hostname: peer.hostname),
+                                    size: 60),
                               ),
                               Row(
                                 children: [
@@ -380,7 +375,7 @@ class _PeerCardState extends State<_PeerCard>
                         getOnline(8, peer.online),
                         Expanded(
                             child: Text(
-                          peer.alias.isEmpty ? formatID(peer.id) : peer.alias,
+                          formatID(peer.id),
                           overflow: TextOverflow.ellipsis,
                           style: Theme.of(context).textTheme.titleSmall,
                         )),
@@ -1713,4 +1708,44 @@ void connectInPeerTab(BuildContext context, Peer peer, PeerTabIndex tab,
     isTerminal: isTerminal,
     loginMethod: loginMethod,
   ));
+}
+
+/// Open the same three-dot peer menu used by the classic device views from another surface
+/// (currently the bubble view's double-tap action). The menu variant matches the peer tab the
+/// bubble list was built from, so connect / transfer file / view camera / terminal / request
+/// approval / favourite / delete actions behave exactly like their original-view counterparts.
+Future<void> showRustDevicePeerMenu(
+  BuildContext context,
+  Peer peer, {
+  required PeerTabIndex tab,
+  Offset? globalPosition,
+}) async {
+  final BasePeerCard card;
+  switch (tab) {
+    case PeerTabIndex.recent:
+      card = RecentPeerCard(peer: peer);
+      break;
+    case PeerTabIndex.fav:
+      card = FavoritePeerCard(peer: peer);
+      break;
+    case PeerTabIndex.lan:
+      card = DiscoveredPeerCard(peer: peer);
+      break;
+    case PeerTabIndex.ab:
+      card = AddressBookPeerCard(peer: peer);
+      break;
+    case PeerTabIndex.group:
+      card = MyGroupPeerCard(peer: peer);
+      break;
+  }
+  final items = await card._buildPopupMenuEntry(context);
+  if (!context.mounted) return;
+  final size = MediaQuery.maybeSizeOf(context) ?? const Size(800, 600);
+  final at = globalPosition ?? Offset(size.width / 2, size.height / 2);
+  await mod_menu.showMenu(
+    context: context,
+    position: RelativeRect.fromLTRB(at.dx, at.dy, at.dx, at.dy),
+    items: items,
+    elevation: 8,
+  );
 }

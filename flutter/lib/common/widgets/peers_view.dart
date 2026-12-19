@@ -196,6 +196,7 @@ class _PeersViewState extends State<_PeersView>
               // no remote peer matches yet.
               return RustDeviceBubbleTerminal(
                 peers: const [],
+                peerTabIndex: widget.peerTabIndex,
                 onShowAll: _showAllPeers,
               );
             }
@@ -327,6 +328,7 @@ class _PeersViewState extends State<_PeersView>
               if (peerCardUiType.value == PeerUiType.bubble) {
                 return RustDeviceBubbleTerminal(
                   peers: peers,
+                  peerTabIndex: widget.peerTabIndex,
                   onShowAll: _showAllPeers,
                 );
               }

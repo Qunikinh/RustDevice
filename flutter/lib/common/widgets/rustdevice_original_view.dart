@@ -170,10 +170,14 @@ class RustDeviceCurrentDeviceBar extends StatelessWidget {
               borderRadius: BorderRadius.circular(4),
             ),
             alignment: Alignment.center,
-            child: Icon(
-              platformIconFor(controller.localPlatform),
+            child: getPlatformImage(
+              rustDevicePlatformIconKey(
+                controller.localPlatform,
+                isTablet: isAndroid &&
+                    MediaQuery.maybeSizeOf(context)?.shortestSide != null &&
+                    MediaQuery.sizeOf(context).shortestSide >= 600,
+              ),
               size: 21,
-              color: Colors.white,
             ),
           ),
         );

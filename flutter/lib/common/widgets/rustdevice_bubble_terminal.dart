@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hbb/common.dart';
 import 'package:flutter_hbb/models/peer_model.dart';
+import 'package:flutter_hbb/models/peer_tab_model.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
 import 'package:flutter_hbb/models/model.dart';
 import 'package:flutter_hbb/models/rustdevice_media.dart';
@@ -13,9 +14,12 @@ import 'package:flutter_hbb/utils/rustdevice_agent.dart';
 import 'package:flutter_hbb/utils/rustdevice_bluetooth_dialog.dart';
 import 'package:flutter_hbb/utils/rustdevice_dsh.dart';
 import 'package:flutter_hbb/utils/rustdevice_link_store.dart';
+import 'package:flutter_hbb/utils/rustdevice_original_connection.dart';
 import 'package:flutter_hbb/utils/multi_window_manager.dart';
 import 'package:rustdevice_bubble/rustdevice_bubble.dart';
 import 'package:url_launcher/url_launcher.dart';
+
+import 'peer_card.dart';
 
 /// Maps RustDesk peers to [BubbleDevice]s and turns gestures into connections or delegated control.
 class RustDeviceBubbleTerminal extends StatefulWidget {
@@ -23,9 +27,14 @@ class RustDeviceBubbleTerminal extends StatefulWidget {
     super.key,
     required this.peers,
     this.onShowAll,
+    this.peerTabIndex = PeerTabIndex.recent,
   });
 
   final List<Peer> peers;
+
+  /// The peer tab this list was built from; the double-tap three-dot menu uses the matching
+  /// classic-view menu variant.
+  final PeerTabIndex peerTabIndex;
 
   /// Switch to the list view when there are more devices than the canvas can hold.
   final VoidCallback? onShowAll;
@@ -159,15 +168,15 @@ class _RustDeviceBubbleTerminalState extends State<RustDeviceBubbleTerminal> {
     if (mounted) setState(() {});
   }
 
-  String _displayName(Peer peer) {
-    if (peer.alias.isNotEmpty) return peer.alias;
-    if (peer.hostname.isNotEmpty) return peer.hostname;
-    if (peer.username.isNotEmpty) return peer.username;
-    return peer.id;
-  }
+  String _displayName(Peer peer) => rustDevicePeerName(peer);
 
   String _deviceType(Peer peer) {
-    return peer.platform.isEmpty ? 'Device' : peer.platform;
+    if (peer.platform.isEmpty) return 'Device';
+    if (peer.platform.toLowerCase() == 'android' &&
+        rustDeviceIsTabletHostname(peer.hostname, platform: peer.platform)) {
+      return 'AndroidTablet';
+    }
+    return peer.platform;
   }
 
   @override
@@ -182,11 +191,20 @@ class _RustDeviceBubbleTerminalState extends State<RustDeviceBubbleTerminal> {
     final localLabel = _zh(context) ? '当前设备' : 'This device';
     final localDetails =
         _currentName.isEmpty ? _currentId : '$_currentName · $_currentId';
+    // The debug tablet is an Android tablet, not a phone. Use the form factor for its glyph in
+    // the same way the classic peer cards distinguish tablets from phones.
+    final localIsTablet = isAndroid &&
+        MediaQuery.maybeSizeOf(context)?.shortestSide != null &&
+        MediaQuery.sizeOf(context).shortestSide >= 600;
+    final localPlatform =
+        localIsTablet && _currentPlatform.toLowerCase() == 'android'
+            ? 'AndroidTablet'
+            : _currentPlatform;
     final devices = <BubbleDevice>[
       BubbleDevice(
         id: _currentId,
         name: localLabel,
-        platform: _currentPlatform,
+        platform: localPlatform,
         online: true,
         isCurrent: true,
         details: localDetails,
@@ -221,6 +239,7 @@ class _RustDeviceBubbleTerminalState extends State<RustDeviceBubbleTerminal> {
         onConnect: _handleConnect,
         onShowAll: widget.onShowAll,
         onDeviceTap: _handleDeviceTap,
+        onDeviceDoubleTap: _handleDeviceDoubleTap,
         onToggleSource: _handleToggleSource,
         onAgentTap: _handleAgentTap,
         onShutdown: _handleShutdown,
@@ -237,6 +256,27 @@ class _RustDeviceBubbleTerminalState extends State<RustDeviceBubbleTerminal> {
     );
   }
 
+  Future<void> _handleDeviceDoubleTap(
+    BubbleDevice device,
+    Offset globalPosition,
+  ) async {
+    if (device.isCurrent || !mounted) return;
+    Peer? peer;
+    for (final item in widget.peers) {
+      if (item.id == device.id) {
+        peer = item;
+        break;
+      }
+    }
+    if (peer == null) return;
+    await showRustDevicePeerMenu(
+      context,
+      peer,
+      tab: widget.peerTabIndex,
+      globalPosition: globalPosition,
+    );
+  }
+
   Future<void> _handleAgentTap(BubbleDevice device) async {
     final uri = RustDeviceDsh.instance.relayUri(device.id);
     if (uri == null) {
@@ -246,7 +286,7 @@ class _RustDeviceBubbleTerminalState extends State<RustDeviceBubbleTerminal> {
       return;
     }
     if (!isDesktop && !kIsWeb) {
-      // Phone/tablet: slide the DSH page down in-app; an upward swipe from the bottom bar returns.
+      // Phone/tablet: slide the DSH page down in-app; the top exit button returns.
       unawaited(RustDeviceDshSheet.open(
         context,
         deviceName: device.name,

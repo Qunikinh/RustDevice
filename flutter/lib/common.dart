@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:math';
 
 import 'package:back_button_interceptor/back_button_interceptor.dart';
 import 'package:desktop_multi_window/desktop_multi_window.dart';
@@ -1710,6 +1709,10 @@ Future<bool> matchPeer(
 Widget getPlatformImage(String platform, {double size = 50}) {
   if (platform.isEmpty) {
     return Container(width: size, height: size);
+  }
+  if (platform.toLowerCase() == 'tablet' ||
+      platform.toLowerCase() == 'androidtablet') {
+    return SvgPicture.asset('assets/tablet.svg', height: size, width: size);
   }
   if (platform == kPeerPlatformMacOS) {
     platform = 'mac';

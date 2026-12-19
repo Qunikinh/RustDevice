@@ -11,6 +11,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_hbb/models/peer_model.dart';
 
 import '../../common.dart';
+import '../../common/widgets/peer_card.dart';
 import '../../common/widgets/peer_tab_page.dart';
 import '../../common/widgets/autocomplete.dart';
 import '../../consts.dart';
@@ -80,20 +81,28 @@ class _ConnectionPageState extends State<ConnectionPage> {
   @override
   Widget build(BuildContext context) {
     Provider.of<FfiModel>(context);
-    return CustomScrollView(
-      slivers: [
-        SliverList(
-            delegate: SliverChildListDelegate([
-          if (!bind.isCustomClient() && !isIOS)
-            Obx(() => _buildUpdateUI(stateGlobal.updateUrl.value)),
-          _buildRemoteIDTextField(),
-        ])),
-        SliverFillRemaining(
-          hasScrollBody: true,
-          child: PeerTabPage(),
-        )
-      ],
-    ).marginOnly(top: 2, left: 10, right: 10);
+    return Obx(() {
+      // The bubble canvas handles vertical drags itself. On Android the outer CustomScrollView
+      // otherwise competes for the gesture (especially near the top/bottom edges), which makes
+      // dragging a bubble feel like scrolling the page. Disable page scrolling while the bubble
+      // view is selected; the classic grid/tile/list views keep their normal scroll.
+      final bubbleMode = isAndroid && peerCardUiType.value == PeerUiType.bubble;
+      return CustomScrollView(
+        physics: bubbleMode ? const NeverScrollableScrollPhysics() : null,
+        slivers: [
+          SliverList(
+              delegate: SliverChildListDelegate([
+            if (!bind.isCustomClient() && !isIOS)
+              Obx(() => _buildUpdateUI(stateGlobal.updateUrl.value)),
+            _buildRemoteIDTextField(),
+          ])),
+          SliverFillRemaining(
+            hasScrollBody: true,
+            child: PeerTabPage(),
+          )
+        ],
+      ).marginOnly(top: 2, left: 10, right: 10);
+    });
   }
 
   /// Callback for the connect button.

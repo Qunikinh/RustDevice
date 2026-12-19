@@ -56,6 +56,7 @@ Future<void> _pump(
   void Function(BubbleDevice, int, bool)? onToggleSource,
   ValueChanged<BubbleDevice>? onSelect,
   ValueChanged<BubbleDevice>? onDeviceTap,
+  void Function(BubbleDevice, Offset)? onDeviceDoubleTap,
   ValueChanged<BubbleDevice>? onAgentTap,
   Future<void> Function(BubbleDevice)? onShutdown,
   Future<void> Function(BubbleDevice)? onRestart,
@@ -70,6 +71,7 @@ Future<void> _pump(
           onToggleSource: onToggleSource,
           onSelect: onSelect,
           onDeviceTap: onDeviceTap,
+          onDeviceDoubleTap: onDeviceDoubleTap,
           onAgentTap: onAgentTap,
           onShutdown: onShutdown,
           onRestart: onRestart,
@@ -96,8 +98,11 @@ void main() {
     await _pump(tester, devices: const [_local, _remote]);
     expect(find.text('Workstation'), findsOneWidget);
     expect(find.text('Pixel'), findsOneWidget);
-    expect(find.byIcon(Icons.desktop_windows_rounded), findsWidgets);
-    expect(find.byIcon(Icons.phone_android_rounded), findsWidgets);
+    // Platform glyphs now use the same vector assets as the classic peer cards.
+    expect(find.byKey(const ValueKey('rustdevice-platform-icon-windows')),
+        findsWidgets);
+    expect(find.byKey(const ValueKey('rustdevice-platform-icon-android')),
+        findsWidgets);
     expect(find.text('本机'), findsNothing);
     expect(find.text('THIS DEVICE'), findsOneWidget);
   });
@@ -211,12 +216,55 @@ void main() {
     );
   });
 
-  testWidgets(
-      'agent uses the new sparkle icon instead of the old robot',
+  testWidgets('agent uses the new sparkle icon instead of the old robot',
       (tester) async {
     await _pump(tester, devices: const [_local, _agentRemote]);
     expect(find.byIcon(Icons.auto_awesome_rounded), findsOneWidget);
     expect(find.byIcon(Icons.smart_toy_rounded), findsNothing);
+  });
+
+  testWidgets('tablet and Linux bubbles use shared vector platform glyphs',
+      (tester) async {
+    const tablet = BubbleDevice(
+      id: '105',
+      name: 'Xiaomi Pad',
+      platform: 'AndroidTablet',
+      online: true,
+    );
+    const linux = BubbleDevice(
+      id: '106',
+      name: 'ubuntu2610',
+      platform: 'Linux',
+      online: true,
+    );
+    await _pump(tester, devices: const [_local, tablet, linux]);
+    expect(find.byKey(const ValueKey('rustdevice-platform-icon-androidtablet')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('rustdevice-platform-icon-linux')),
+        findsOneWidget);
+  });
+
+  testWidgets(
+      'double tapping a remote bubble invokes the classic menu callback',
+      (tester) async {
+    final taps = <String>[];
+    final positions = <Offset>[];
+    await _pump(
+      tester,
+      devices: const [_local, _remote],
+      onDeviceDoubleTap: (device, globalPosition) {
+        taps.add(device.id);
+        positions.add(globalPosition);
+      },
+    );
+    final center =
+        tester.getCenter(find.byKey(const ValueKey('rustdevice-bubble-100')));
+    await tester.tapAt(center);
+    await tester.pump(const Duration(milliseconds: 80));
+    await tester.tapAt(center);
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(taps, ['100']);
+    expect(positions.single, isNot(Offset.zero));
   });
 
   testWidgets('dragging the sound satellite connects sound only',

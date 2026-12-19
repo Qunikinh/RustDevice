@@ -432,6 +432,42 @@ class _PreviewAppState extends State<PreviewApp> {
     });
   }
 
+  Future<void> _handleDeviceDoubleTap(
+    BubbleDevice device,
+    Offset globalPosition,
+  ) async {
+    if (device.isCurrent) return;
+    final selected = await showMenu<String>(
+      context: context,
+      position: RelativeRect.fromLTRB(
+        globalPosition.dx,
+        globalPosition.dy,
+        globalPosition.dx,
+        globalPosition.dy,
+      ),
+      items: const [
+        PopupMenuItem(value: 'connect', child: Text('连接')),
+        PopupMenuItem(value: 'file', child: Text('传输文件')),
+        PopupMenuItem(value: 'camera', child: Text('查看摄像头')),
+        PopupMenuItem(value: 'terminal', child: Text('终端 (beta)')),
+        PopupMenuItem(value: 'approval', child: Text('请求批准')),
+        PopupMenuDivider(),
+        PopupMenuItem(value: 'rename', child: Text('重命名')),
+        PopupMenuItem(value: 'delete', child: Text('删除')),
+      ],
+    );
+    if (!mounted || selected == null) return;
+    if (selected == 'connect') {
+      _handleDeviceTap(device);
+    } else if (selected == 'rename') {
+      _showMessage('预览：重命名 ${device.name}');
+    } else if (selected == 'delete') {
+      _showMessage('预览：删除 ${device.name}');
+    } else {
+      _showMessage('预览：${device.name} 的原始视图菜单项');
+    }
+  }
+
   void _handleAgentTap(BubbleDevice device) {
     if (!device.agentAvailable) return;
     if (_platform == 'tablet') {
@@ -724,6 +760,7 @@ class _PreviewAppState extends State<PreviewApp> {
         onConnect: _connect,
         onToggleSource: _handleToggleSource,
         onDeviceTap: _handleDeviceTap,
+        onDeviceDoubleTap: _handleDeviceDoubleTap,
         onAgentTap: _handleAgentTap,
         onShutdown: _handleShutdown,
         onRestart: _handleRestart,

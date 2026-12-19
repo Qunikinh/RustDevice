@@ -47,6 +47,8 @@ Examples:
 
 ## What to try
 
+- **Double-tap a device bubble**: mirrors the classic RustDesk three-dot menu (连接 / 传输文件 / 查看摄像头 / 终端 / 请求批准 / 重命名 / 删除); the preview shows the same menu shape and simulates the action.
+- **Platform glyphs**: the bubble canvas now reuses the original SVG platform assets (`linux.svg`, `android.svg`, `win.svg`, `mac.svg`) instead of its own Material mapping, so Linux shows the Tux vector glyph (always pure white, matching the classic peer cards) and the peer-card icons match the other views. Android tablets use the new `tablet.svg` icon.
 - **Current-device remote hub**: click the large "当前设备" bubble. Without a screen link it shows the
   app mark and `当前暂无屏幕连接`.
 - **Other-device management**: click another device; it opens a temporary management preview without

@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hbb/common.dart';
+import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/models/model.dart';
 import 'package:flutter_hbb/models/peer_model.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
@@ -35,11 +36,73 @@ class RustDevicePeerDrag {
   final Future<void> Function(int mode)? start;
 }
 
+/// Shared peer display-name rule for the bubble view and the classic grid/tile/list views.
+///
+/// RustDesk's original peer card shows `username@hostname` (or just the hostname when the
+/// `hide-username-on-card` build option is enabled), and a user alias overrides it. Previously the
+/// bubble view used `alias ?? hostname ?? username ?? id` while the other views showed the remote
+/// ID as their title, so the same device had different names in different views. All four views now
+/// use this helper and the ID is only a secondary line.
+bool? hideUsernameOnCard;
+
 String rustDevicePeerName(Peer peer) {
+  hideUsernameOnCard ??=
+      bind.mainGetBuildinOption(key: kHideUsernameOnCard) == 'Y';
   if (peer.alias.isNotEmpty) return peer.alias;
-  if (peer.hostname.isNotEmpty) return peer.hostname;
-  if (peer.username.isNotEmpty) return peer.username;
+  if (hideUsernameOnCard == true) {
+    if (peer.hostname.isNotEmpty) return peer.hostname;
+    if (peer.username.isNotEmpty) return peer.username;
+  } else {
+    if (peer.username.isNotEmpty && peer.hostname.isNotEmpty) {
+      return '${peer.username}@${peer.hostname}';
+    }
+    if (peer.hostname.isNotEmpty) return peer.hostname;
+    if (peer.username.isNotEmpty) return peer.username;
+  }
   return peer.id;
+}
+
+/// True when an Android peer is a tablet rather than a phone.
+///
+/// RustDesk's peer metadata only carries the broad platform (`Android`), so tablet detection uses
+/// the hostname/model hints exposed by the device. The Xiaomi Pad used for debugging reports
+/// `Xiaomi-24091RPADC`; common tablet names (`Pad`, `Tablet`, `SM-X…`, `MatePad`, …) are covered.
+bool rustDeviceIsTabletHostname(String hostname, {String platform = ''}) {
+  final p = platform.toLowerCase();
+  if (p.isNotEmpty && p != 'android' && p != 'androidtablet') return false;
+  final h = hostname.toLowerCase();
+  if (h.isEmpty) return p == 'androidtablet';
+  return h.contains('pad') ||
+      h.contains('tablet') ||
+      h.contains('24091') ||
+      h.contains('muyu') ||
+      h.contains('sm-x') ||
+      h.contains('matepad') ||
+      h.contains('tab');
+}
+
+/// Resolve the platform to the vector asset name used by the original RustDesk views.
+/// The same key is understood by `getPlatformImage` and by the bubble package's
+/// `BubblePlatformGlyph` (which bundles the same SVG assets), keeping icons in sync.
+String rustDevicePlatformIconKey(
+  String platform, {
+  String hostname = '',
+  bool? isTablet,
+}) {
+  final p = platform.toLowerCase();
+  if (p == 'android' || p == 'androidtablet') {
+    if (isTablet == true ||
+        p == 'androidtablet' ||
+        rustDeviceIsTabletHostname(hostname, platform: p)) {
+      return 'tablet';
+    }
+    return 'android';
+  }
+  if (p == 'linux') return 'linux';
+  if (p == 'mac os' || p == 'macos' || p == 'darwin') return 'mac';
+  if (p == 'windows') return 'win';
+  // Preserve the original peer-card mapping for anything else (iOS included).
+  return 'win';
 }
 
 /// Shared coordinator for drag/tap connections made from the original grid/tile/list views.
