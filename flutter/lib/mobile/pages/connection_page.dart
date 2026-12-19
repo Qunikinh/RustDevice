@@ -63,6 +63,7 @@ class _ConnectionPageState extends State<ConnectionPage> {
   @override
   void initState() {
     super.initState();
+    _primePeerCardUiType();
     _allPeersLoader.init(setState);
     _idFocusNode.addListener(onFocusChanged);
     if (_idController.text.isEmpty) {
@@ -78,6 +79,27 @@ class _ConnectionPageState extends State<ConnectionPage> {
     Get.put<TextEditingController>(_idEditingController);
   }
 
+  /// Load the persisted peer-view mode **before** the first build.
+  ///
+  /// GetX's Rx notifies on the very first `.value =` assignment even when the value is unchanged
+  /// (`firstRebuild`). `PeerTabPage` used to load this persisted option from its constructor while
+  /// it was being mounted inside our CustomScrollView; that triggered the `Obx` below to rebuild
+  /// the whole scroll view during the first frame. Rebuilding a `Scrollable` while its
+  /// `SliverFillRemaining` child was being mounted hit Flutter's
+  /// `SingleChildRenderObjectElement.forgetChild` assertion (`child == _child`) on the second or
+  /// third launch, once the view option had been saved. Priming the Rx here consumes that first
+  /// notification before the Obx subscribes; PeerTabPage's later same-value assignment is ignored,
+  /// and the Obx only rebuilds for real user-initiated view changes.
+  void _primePeerCardUiType() {
+    var desired = PeerUiType.bubble;
+    final uiType = bind.getLocalFlutterOption(k: kOptionPeerCardUiType);
+    final index = int.tryParse(uiType);
+    if (index != null && index >= 0 && index < PeerUiType.values.length) {
+      desired = PeerUiType.values[index];
+    }
+    peerCardUiType.value = desired;
+  }
+
   @override
   Widget build(BuildContext context) {
     Provider.of<FfiModel>(context);
@@ -88,6 +110,7 @@ class _ConnectionPageState extends State<ConnectionPage> {
       // view is selected; the classic grid/tile/list views keep their normal scroll.
       final bubbleMode = isAndroid && peerCardUiType.value == PeerUiType.bubble;
       return CustomScrollView(
+        key: const ValueKey('rustdevice-connection-scroll'),
         physics: bubbleMode ? const NeverScrollableScrollPhysics() : null,
         slivers: [
           SliverList(
