@@ -1318,15 +1318,13 @@ class _BubbleNodeState extends State<_BubbleNode> {
       color: textColor,
       height: 1.08,
       letterSpacing: 0.1,
-      shadows: dark
-          ? [
-              Shadow(
-                color: Colors.black.withOpacity(0.28),
-                blurRadius: 4,
-                offset: const Offset(0, 1),
-              ),
-            ]
-          : null,
+      shadows: [
+        Shadow(
+          color: Colors.black.withOpacity(dark ? 0.32 : 0.22),
+          blurRadius: 4,
+          offset: const Offset(0, 1),
+        ),
+      ],
     );
 
     final mainCircle = Container(
@@ -1335,22 +1333,8 @@ class _BubbleNodeState extends State<_BubbleNode> {
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        gradient: RadialGradient(
-          center: const Alignment(-0.35, -0.45),
-          radius: 1.05,
-          colors: [
-            Color.lerp(fill, Colors.white, dark ? 0.22 : 0.36)!
-                .withOpacity(fill.opacity),
-            fill,
-            Color.lerp(
-              fill,
-              dark ? Colors.black : const Color(0xFF1E3A8A),
-              dark ? 0.28 : 0.18,
-            )!
-                .withOpacity(fill.opacity),
-          ],
-          stops: const [0.0, 0.45, 1.0],
-        ),
+        // Solid RustDesk card colour: the classic peer cards use a flat `str2color` background.
+        color: fill,
         border: Border.all(
           color: border,
           width: isActive || widget.dropHovered ? 2.0 : 1.6,
@@ -1847,7 +1831,6 @@ class _DragGhost extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = brightness == Brightness.dark;
     final mainRadius = spec.mainRadius;
     final satelliteRadius = spec.satelliteRadius;
     if (satellite != null) {
@@ -1913,15 +1896,7 @@ class _DragGhost extends StatelessWidget {
               clipBehavior: Clip.antiAlias,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  center: const Alignment(-0.35, -0.45),
-                  radius: 1.05,
-                  colors: [
-                    Color.lerp(fill, Colors.white, dark ? 0.22 : 0.36)!
-                        .withOpacity(fill.opacity),
-                    fill,
-                  ],
-                ),
+                color: fill,
                 border: Border.all(color: border, width: 2),
                 boxShadow: [
                   BoxShadow(

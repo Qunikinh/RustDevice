@@ -55,7 +55,7 @@ const _deviceSeeds = <_DeviceSeed>[
   _DeviceSeed(
     id: '100100109',
     name: 'Android 平板',
-    platform: 'Android',
+    platform: 'AndroidTablet',
   ),
   _DeviceSeed(
     id: '100100110',

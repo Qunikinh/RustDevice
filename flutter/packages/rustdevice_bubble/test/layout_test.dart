@@ -74,14 +74,19 @@ void main() {
     expect(firstAngles.length, greaterThan(6));
   });
 
-  test('pastel colour keeps the RustDesk hue and stays translucent', () {
+  test('big bubbles reuse the classic RustDesk card colour', () {
     const seed = '123456789Windows';
     final base = BubblePalette.rustDeskSeedColor(seed);
     final fill = BubblePalette.bubbleFill(seed, Brightness.dark);
     expect(BubblePalette.bubbleFill(seed, Brightness.dark), fill);
+    expect(BubblePalette.bubbleFill(seed, Brightness.light), fill);
     expect(base.opacity, 1.0);
     expect(fill.opacity, lessThan(1.0));
     expect(fill.opacity, greaterThan(0.2));
+    // Same channel colour as the original hash, with the original card alpha.
+    expect(fill.red, base.red);
+    expect(fill.green, base.green);
+    expect(fill.blue, base.blue);
   });
 
   test('offline devices use a grey palette', () {
@@ -253,22 +258,17 @@ void main() {
     }
   });
 
-  test('light bubbles are whiter and dark bubbles keep deeper tones', () {
+  test('big bubbles use the classic card colour with white labels', () {
     const seed = '123456789Windows';
     final lightFill = BubblePalette.bubbleFill(seed, Brightness.light);
     final darkFill = BubblePalette.bubbleFill(seed, Brightness.dark);
-    final lightHsl = HSLColor.fromColor(lightFill);
-    final darkHsl = HSLColor.fromColor(darkFill);
-    // Light fills are balanced pastels: light enough to feel airy, saturated enough not to wash
-    // out against the white canvas.
-    expect(lightHsl.lightness, greaterThan(0.80));
-    expect(lightHsl.lightness, lessThan(0.90));
-    expect(lightHsl.saturation, greaterThan(0.65));
-    expect(darkHsl.lightness, lessThan(0.5));
-    expect(
-        lightFill.computeLuminance(), greaterThan(darkFill.computeLuminance()));
-    expect(lightFill.opacity, greaterThan(0.9));
-    expect(darkFill.opacity, greaterThan(0.9));
+    expect(lightFill, darkFill);
+    expect(lightFill, BubblePalette.rustDeskCardColor(seed));
+    expect(BubblePalette.bubbleText(Brightness.light), Colors.white);
+    expect(BubblePalette.bubbleText(Brightness.dark), Colors.white);
+    // Offline bubbles keep the grey treatment but still use white (dimmed) labels.
+    expect(BubblePalette.bubbleText(Brightness.dark, offline: true),
+        Colors.white.withOpacity(0.72));
   });
 
   test('single-channel links are solid; only both-channel links use a gradient',

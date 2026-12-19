@@ -83,7 +83,8 @@ class BubbleDevice {
   }
 
   /// The seed RustDesk uses for the random colour annotation: id + platform.
-  String get colorSeed => '$id$platform';
+  String get colorSeed =>
+      '$id${platform.toLowerCase() == 'androidtablet' ? 'Android' : platform}';
 
   bool get isRemote => !isCurrent;
 }
@@ -293,53 +294,22 @@ class BubblePalette {
   /// Inline `<` arrow grey: slightly deeper than [edgeColor] to stay legible on pale links.
   static const Color linkArrowColor = Color(0xFFB8C3D1);
 
-  static Color rustDeskSeedColor(String seed) {
-    // RustDesk's device-card colour hash (common.dart: str2color).
+  /// RustDesk's device-card colour hash (`common.dart: str2color`), including the original
+  /// semi-transparent card alpha (`0x7f`) used by the classic grid/tile/list cards.
+  static Color rustDeskCardColor(String seed, {int alpha = 0x7f}) {
     var hash = 160 << 16 + 114 << 8 + 91;
     for (var i = 0; i < seed.length; i += 1) {
       hash = seed.codeUnitAt(i) + ((hash << 5) - hash);
     }
     hash = hash % 16777216;
-    return Color((hash & 0xFF7FFF) | (0xFF << 24));
+    return Color((hash & 0xFF7FFF) | (alpha << 24));
   }
 
-  /// Hues sampled from the reference palette: amber, brick, leaf, sky, deep blue, violet, magenta,
-  /// rose, orange, aqua, olive and cream.
-  static const List<double> _curatedHues = [
-    44,
-    0,
-    118,
-    199,
-    214,
-    265,
-    321,
-    337,
-    17,
-    171,
-    82,
-    38,
-  ];
+  static Color rustDeskSeedColor(String seed) =>
+      rustDeskCardColor(seed, alpha: 0xFF);
 
   static HSLColor _base(String seed, Brightness brightness) {
-    final original = HSLColor.fromColor(rustDeskSeedColor(seed));
-    var hue = _curatedHues.first;
-    var bestDistance = 361.0;
-    for (final candidate in _curatedHues) {
-      final delta = ((candidate - original.hue + 540) % 360) - 180;
-      final distance = delta.abs();
-      if (distance < bestDistance) {
-        bestDistance = distance;
-        hue = candidate;
-      }
-    }
-    final dark = brightness == Brightness.dark;
-    // Light: balanced pastel; dark: deeper, slightly desaturated tone.
-    return HSLColor.fromAHSL(
-      1,
-      hue,
-      dark ? 0.48 : 0.72,
-      dark ? 0.42 : 0.84,
-    );
+    return HSLColor.fromColor(rustDeskSeedColor(seed));
   }
 
   static HSLColor _offline(Brightness brightness) {
@@ -357,15 +327,15 @@ class BubblePalette {
     Brightness brightness, {
     bool offline = false,
   }) {
-    // Nearly opaque so moving links stay hidden below the bubble while the edge and glow read clearly.
-    final base = offline ? _offline(brightness) : _base(seed, brightness);
-    return base
-        .withAlpha(
-          brightness == Brightness.dark
-              ? (offline ? 0.74 : 0.95)
-              : (offline ? 0.90 : 0.97),
-        )
-        .toColor();
+    // Online big bubbles use exactly the same RustDesk card colour as the classic grid/tile/list
+    // views (`str2color(id + platform, 0x7f)`), so all four views share one background palette in
+    // both themes. Offline bubbles keep the existing grey treatment.
+    if (offline) {
+      return _offline(brightness)
+          .withAlpha(brightness == Brightness.dark ? 0.74 : 0.90)
+          .toColor();
+    }
+    return rustDeskCardColor(seed);
   }
 
   static Color bubbleBorder(
@@ -394,14 +364,9 @@ class BubblePalette {
     Brightness brightness, {
     bool offline = false,
   }) {
-    if (offline) {
-      return brightness == Brightness.dark
-          ? const Color(0xFFB7C0CF)
-          : const Color(0xFF64748B);
-    }
-    return brightness == Brightness.dark
-        ? const Color(0xFFF7FAFF)
-        : const Color(0xFF1C2A3E);
+    // Like the classic RustDesk cards, labels on the big bubbles are white; offline bubbles keep
+    // white text at reduced opacity instead of switching to a dark theme colour.
+    return offline ? Colors.white.withOpacity(0.72) : Colors.white;
   }
 
   static Color offlineBorder(Brightness brightness) =>
